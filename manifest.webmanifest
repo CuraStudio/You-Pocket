@@ -1,9 +1,9 @@
 {
-"name:" "Your Pocket",
-"short_name": "Pocket",
-"start_url": "./",
-"display": "standalone",
-"background_color": "#0b0d10"
-"theme_color": "#0b0d10",
-"icons": []
+  "name": "You Pocket",
+  "short_name": "You Pocket",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f4f1ea",
+  "theme_color": "#f4f1ea",
+  "icons": []
 }
