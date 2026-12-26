@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#0b0d10" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <title>Meine Geldübersicht</title>
+  <style>
+    :root {
+      --bg: #0b0d10;
+      --card: #151921;
+      --card-2: #1c222d;
+      --text: #f3f5f8;
+      --muted: #9aa4b2;
+      --green: #2ecc71;
+      --green-bg: rgba(46, 204, 113, 0.14);
+      --blue: #4ea8ff;
+      --blue-bg: rgba(78, 168, 255, 0.14);
+      --red: #ff6b6b;
+      --border: rgba(255,255,255,0.08);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 20px 16px 96px;
+      max-width: 760px;
+      margin-inline: auto;
+    }
+    h1 { font-size: 1.6rem; margin: 0 0 16px; }
+    h2 { font-size: 1.25rem; margin: 0; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+    @media (max-width: 560px) { .grid { grid-template-columns: 1fr; } }
+    .area-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 18px;
+      text-align: left;
+      color: inherit;
+      cursor: pointer;
+      transition: transform .12s ease, border-color .12s ease;
+    }
+    .area-card:active { transform: scale(0.99); }
+    .area-card.donations { background: linear-gradient(180deg, var(--green-bg), var(--card) 70%); }
+    .area-card.private { background: linear-gradient(180deg, var(--blue-bg), var(--card) 70%); }
+    .area-title { font-weight: 700; font-size: 1.1rem; margin-bottom: 10px; }
+    .balance { font-size: 1.8rem; font-weight: 800; letter-spacing: -0.02em; }
+    .donations .balance { color: #7be0a6; }
+    .private .balance { color: #8ac6ff; }
+    .sub { color: var(--muted); font-size: 0.85rem; margin-top: 4px; }
+    .badge {
+      display: inline-block;
+      margin-top: 12px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      background: rgba(255,255,255,0.08);
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .btn {
+      background: var(--card-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn.danger { color: var(--red); }
+    .backup-box {
+      margin-top: 22px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+    }
+    .row-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+    .tx-list { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+    .tx {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .tx-title { font-weight: 600; }
+    .tx-meta { color: var(--muted); font-size: 0.82rem; margin-top: 2px; }
+    .tx-amount { font-weight: 800; font-size: 1.05rem; white-space: nowrap; }
+    .pos { color: var(--green); }
+    .neg { color: var(--red); }
+    .tx-btns { display: flex; gap: 6px; margin-top: 6px; justify-content: flex-end; }
+    .mini { padding: 5px 9px; font-size: 0.78rem; border-radius: 8px; }
+    .fab {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      border: none;
+      background: var(--blue);
+      color: #071019;
+      font-size: 2rem;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.45);
+    }
+    dialog {
+      width: min(92vw, 440px);
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 20px;
+    }
+    dialog::backdrop { background: rgba(0,0,0,0.65); }
+    label { display: block; font-size: 0.85rem; color: var(--muted); margin: 12px 0 6px; }
+    input {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 12px;
+      font-size: 1rem;
+    }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <section id="homeView">
+    <h1>Meine Geldübersicht</h1>
+    <div class="grid">
+      <button class="area-card donations" onclick="openArea('donations')">
+        <div class="area-title">Spendengeld</div>
+        <div class="balance" id="bal-donations">0,00 €</div>
+        <div class="sub">Aktueller Stand</div>
+        <span class="badge">Quittungsbuch</span>
+      </button>
+      <button class="area-card private" onclick="openArea('private')">
+        <div class="area-title">Privat</div>
+        <div class="balance" id="bal-private">0,00 €</div>
+        <div class="sub">Aktueller Stand</div>
+        <span class="badge">Quittungsbuch</span>
+      </button>
+    </div>
+
+    <div class="backup-box">
+      <strong>Datensicherung</strong>
+      <div class="sub">Exportiere deine Buchungen als JSON-Datei oder spiele ein Backup wieder ein.</div>
+      <div class="row-actions">
+        <button class="btn" onclick="exportBackup()">Backup exportieren</button>
+        <button class="btn" onclick="document.getElementById('importFile').click()">Backup importieren</button>
+        <input id="importFile" type="file" accept="application/json" class="hidden" onchange="importBackup(event)" />
+      </div>
+    </div>
+  </section>
+
+  <section id="ledgerView" class="hidden">
+    <div class="topbar">
+      <button class="btn" onclick="goHome()">← Übersicht</button>
+      <h2 id="ledgerTitle">Quittungsbuch</h2>
+      <div style="width:74px"></div>
+    </div>
+    <div class="area-card" id="ledgerSummary">
+      <div class="sub">Aktueller Stand</div>
+      <div class="balance" id="ledgerBalance">0,00 €</div>
+    </div>
+    <div class="tx-list" id="txList"></div>
+    <button class="fab" onclick="openModal()" aria-label="Neue Buchung">+</button>
+  </section>
+
+  <dialog id="txDialog">
+    <form method="dialog" onsubmit="saveTx(event)">
+      <h2 id="dialogTitle">Neue Buchung</h2>
+      <input type="hidden" id="editId" />
+      <label for="amountInput">Betrag in € (z. B. 200 oder -45,50)</label>
+      <input id="amountInput" type="text" inputmode="decimal" required placeholder="+200 oder -35,90" />
+      <label for="noteInput">Bezeichnung / Notiz</label>
+      <input id="noteInput" type="text" required placeholder="z. B. Auszahlung oder Einkauf" />
+      <label for="dateInput">Datum</label>
+      <input id="dateInput" type="date" required />
+      <div class="row-actions">
+        <button type="submit" class="btn">Speichern</button>
+        <button type="button" class="btn" onclick="closeModal()">Abbrechen</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script>
+    const STORAGE_KEY = 'gelduebersicht_v1';
+    const LABELS = { donations: 'Spendengeld', private: 'Privat' };
+    let currentArea = null;
+
+    function loadData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return { donations: [], private: [] };
+        const parsed = JSON.parse(raw);
+        return {
+          donations: Array.isArray(parsed.donations) ? parsed.donations : [],
+          private: Array.isArray(parsed.private) ? parsed.private : []
+        };
+      } catch {
+        return { donations: [], private: [] };
+      }
+    }
+
+    let state = loadData();
+
+    function saveData() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      renderHome();
+      if (currentArea) renderLedger();
+    }
+
+    function parseAmount(str) {
+      const normalized = String(str).trim().replace(/\s+/g, '').replace(',', '.');
+      const num = Number(normalized);
+      return Number.isFinite(num) ? Math.round(num * 100) / 100 : NaN;
+    }
+
+    function formatEur(value) {
+      return new Intl.NumberFormat('de-DE', {
+        style: 'currency',
+        currency: 'EUR'
+      }).format(value);
+    }
+
+    function sumArea(area) {
+      return state[area].reduce((acc, item) => acc + Number(item.amount || 0), 0);
+    }
+
+    function renderHome() {
+      document.getElementById('bal-donations').textContent = formatEur(sumArea('donations'));
+      document.getElementById('bal-private').textContent = formatEur(sumArea('private'));
+    }
+
+    function openArea(area) {
+      currentArea = area;
+      document.getElementById('homeView').classList.add('hidden');
+      document.getElementById('ledgerView').classList.remove('hidden');
+      document.getElementById('ledgerTitle').textContent = `Quittungsbuch · ${LABELS[area]}`;
+      renderLedger();
+    }
+
+    function goHome() {
+      currentArea = null;
+      document.getElementById('ledgerView').classList.add('hidden');
+      document.getElementById('homeView').classList.remove('hidden');
+      renderHome();
+    }
+
+    function renderLedger() {
+      const list = document.getElementById('txList');
+      const items = [...state[currentArea]].sort((a, b) => b.date.localeCompare(a.date));
+      document.getElementById('ledgerBalance').textContent = formatEur(sumArea(currentArea));
+
+      if (!items.length) {
+        list.innerHTML = '<div class="sub">Noch keine Buchungen vorhanden. Tippe unten rechts auf +.</div>';
+        return;
+      }
+
+      list.innerHTML = items.map(item => {
+        const isPos = item.amount >= 0;
+        return `
+          <div class="tx">
+            <div>
+              <div class="tx-title">${escapeHtml(item.note)}</div>
+              <div class="tx-meta">${item.date}</div>
+            </div>
+            <div>
+              <div class="tx-amount ${isPos ? 'pos' : 'neg'}">${isPos ? '+' : ''}${formatEur(item.amount)}</div>
+              <div class="tx-btns">
+                <button class="btn mini" onclick="openModal('${item.id}')">Bearbeiten</button>
+                <button class="btn mini danger" onclick="deleteTx('${item.id}')">Löschen</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openModal(id = null) {
+      const dialog = document.getElementById('txDialog');
+      const editId = document.getElementById('editId');
+      const amountInput = document.getElementById('amountInput');
+      const noteInput = document.getElementById('noteInput');
+      const dateInput = document.getElementById('dateInput');
+
+      if (id) {
+        const found = state[currentArea].find(x => x.id === id);
+        if (!found) return;
+        document.getElementById('dialogTitle').textContent = 'Buchung korrigieren';
+        editId.value = found.id;
+        amountInput.value = String(found.amount).replace('.', ',');
+        noteInput.value = found.note;
+        dateInput.value = found.date;
+      } else {
+        document.getElementById('dialogTitle').textContent = 'Neue Buchung';
+        editId.value = '';
+        amountInput.value = '';
+        noteInput.value = '';
+        dateInput.value = new Date().toISOString().slice(0, 10);
+      }
+      dialog.showModal();
+    }
+
+    function closeModal() {
+      document.getElementById('txDialog').close();
+    }
+
+    function saveTx(event) {
+      event.preventDefault();
+      const amount = parseAmount(document.getElementById('amountInput').value);
+      if (Number.isNaN(amount) || amount === 0) {
+        alert('Bitte einen gültigen Betrag ungleich 0 eingeben (z. B. +200 oder -45,50).');
+        return;
+      }
+      const note = document.getElementById('noteInput').value.trim();
+      const date = document.getElementById('dateInput').value;
+      const editId = document.getElementById('editId').value;
+
+      if (editId) {
+        state[currentArea] = state[currentArea].map(item =>
+          item.id === editId ? { ...item, amount, note, date } : item
+        );
+      } else {
+        state[currentArea].push({
+          id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
+          amount,
+          note,
+          date
+        });
+      }
+      saveData();
+      closeModal();
+    }
+
+    function deleteTx(id) {
+      if (!confirm('Buchung wirklich löschen?')) return;
+      state[currentArea] = state[currentArea].filter(item => item.id !== id);
+      saveData();
+    }
+
+    function exportBackup() {
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        data: state
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `gelduebersicht-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function importBackup(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result));
+          const source = parsed.data || parsed;
+          if (!Array.isArray(source.donations) || !Array.isArray(source.private)) {
+            throw new Error('Ungültiges Format');
+          }
+          state = { donations: source.donations, private: source.private };
+          saveData();
+          alert('Backup erfolgreich importiert.');
+        } catch {
+          alert('Die Datei konnte nicht als gültiges Backup gelesen werden.');
+        }
+        event.target.value = '';
+      };
+      reader.readAsText(file);
+    }
+
+    function escapeHtml(text) {
+      return text
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;');
+    }
+
+    renderHome();
+  </script>
+</body>
+</html>
